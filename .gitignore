@@ -1,0 +1,18 @@
+# Publish the site and its generated snapshots only.
+/*
+!/.gitignore
+!/.nojekyll
+!/index.html
+!/dashboard.css
+!/snapshot-loader.js
+!/report-data.js
+!/dashboard-view.js
+!/data/
+/data/*
+!/data/snapshot.js
+!/data/weeks/
+!/data/months/
+/data/weeks/*
+/data/months/*
+!/data/weeks/????-??-??.js
+!/data/months/????-??-??.js

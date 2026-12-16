@@ -1,0 +1,150 @@
+(() => {
+  "use strict";
+
+  function isFullMonth(period) {
+    const start = new Date(`${period.start}T00:00:00Z`);
+    const end = new Date(`${period.end}T00:00:00Z`);
+    const monthEnd = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0));
+    return start.getUTCDate() === 1 && end.getTime() === monthEnd.getTime();
+  }
+
+  function fromSnapshot(snapshot, locale) {
+    const periods = Object.fromEntries(["week", "month"].map(frequency => {
+      const sorted = (snapshot?.periods?.[frequency] ?? [])
+        .map(({ models, ...period }) => ({ ...period, rows: period.rows ?? models ?? [] }))
+        .sort((left, right) => right.start.localeCompare(left.start));
+      return [frequency, sorted];
+    }));
+    const labelOrder = new Intl.Collator(locale, { numeric: true });
+
+    function getComparison(frequency, index) {
+      const current = periods[frequency][index];
+      // Require a complete calendar month before applying month-over-month comparisons.
+      if (frequency === "month" && !isFullMonth(current)) return { current, previous: undefined };
+      // Require adjacent dates so a missing period leaves the comparison empty.
+      const previousEnd = new Date(`${current.start}T00:00:00Z`);
+      previousEnd.setUTCDate(previousEnd.getUTCDate() - 1);
+      const endDate = previousEnd.toISOString().slice(0, 10);
+      const previous = periods[frequency].find(period => period.end === endDate &&
+        (frequency !== "month" || isFullMonth(period)));
+      return { current, previous };
+    }
+
+    function rankRows({ current, previous }, key, direction) {
+      const previousRows = new Map(previous?.rows.map(row => [row.id, row]));
+      const rows = current.rows.map(row => ({
+        name: snapshot.models?.[row.id] ?? row.id,
+        values: row,
+        previous: previousRows.get(row.id)
+      }));
+      return rows.sort((left, right) => {
+        const difference = left.values[key] - right.values[key];
+        return direction * difference || labelOrder.compare(left.name, right.name);
+      });
+    }
+
+    return {
+      periods,
+      currency: snapshot?.currency,
+      updatedAt: snapshot?.updatedAt,
+      asOf: snapshot?.asOf,
+      demo: snapshot?.demo,
+      rankingLevel: snapshot?.rankingLevel,
+      getComparison,
+      rankRows
+    };
+  }
+
+  function compareMetric(value, previous) {
+    if (previous === undefined) return null;
+    const delta = value - previous;
+    // Zero has no comparison rate. An absolute baseline gives a positive rate when a loss narrows.
+    const rate = previous === 0 ? null : delta / Math.abs(previous);
+    return { delta, rate };
+  }
+
+  function quartile(sorted, fraction) {
+    const position = (sorted.length - 1) * fraction;
+    const index = Math.floor(position);
+    const next = sorted[Math.ceil(position)];
+    return sorted[index] + (next - sorted[index]) * (position - index);
+  }
+
+  function summarizePeriodMetric(period, rankingLevel, metric) {
+    // Only imported shift records establish the population for the period.
+    if (rankingLevel !== "machine" || !Array.isArray(period.rows)) return null;
+    const start = Date.parse(`${period.start}T00:00:00Z`);
+    const end = Date.parse(`${period.end}T00:00:00Z`);
+    // Count both endpoint dates in UTC so the denominator is independent of local time changes.
+    const days = (end - start) / 86_400_000 + 1;
+    if (!Number.isInteger(days) || days < 1) return null;
+
+    const includeLosses = metric === "grossNet";
+    const seen = new Set();
+    const daily = [];
+    let positive = 0;
+    let negative = 0;
+    let zero = 0;
+    for (const row of period.rows) {
+      const id = row?.id;
+      const amount = row?.[metric];
+      if (typeof id !== "string" || !id || seen.has(id) || !Number.isFinite(amount)) {
+        return null;
+      }
+      seen.add(id);
+      if (amount > 0) positive += 1;
+      else if (amount < 0) negative += 1;
+      else zero += 1;
+      // Gross net includes zero and losses.
+      if (includeLosses || amount > 0) daily.push(amount / days);
+    }
+
+    const result = {
+      days,
+      positive,
+      negative,
+      zero,
+      average: null,
+      adjustedAverage: null,
+      highOutlier: null,
+      highCount: 0,
+      distribution: null
+    };
+    if (!daily.length) return result;
+
+    daily.sort((left, right) => left - right);
+    const firstQuartile = quartile(daily, 0.25);
+    const thirdQuartile = quartile(daily, 0.75);
+    const spread = 1.5 * (thirdQuartile - firstQuartile);
+    const lower = firstQuartile - spread;
+    const upper = thirdQuartile + spread;
+    const regular = [];
+    const outliers = [];
+    let highCount = 0;
+    for (const value of daily) {
+      if (value < lower || value > upper) outliers.push(value);
+      else regular.push(value);
+      if (value > upper) highCount += 1;
+    }
+    const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+    return {
+      ...result,
+      average: average(daily),
+      adjustedAverage: average(regular),
+      highOutlier: highCount ? daily.at(-1) : null,
+      highCount,
+      distribution: {
+        firstQuartile,
+        median: quartile(daily, 0.5),
+        thirdQuartile,
+        lowerWhisker: regular[0],
+        upperWhisker: regular.at(-1),
+        minimum: daily[0],
+        maximum: daily.at(-1),
+        outliers
+      }
+    };
+  }
+
+  window.MachineProfitReport = { fromSnapshot, compareMetric, summarizePeriodMetric, isFullMonth };
+})();

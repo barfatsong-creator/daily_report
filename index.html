@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111622">
+  <title>機台獲利分析</title>
+  <link rel="stylesheet" href="./dashboard.css">
+  <script defer src="./data/snapshot.js"></script>
+  <script defer src="./snapshot-loader.js"></script>
+  <script defer src="./report-data.js?v=period-analysis"></script>
+  <script defer src="./dashboard-view.js?v=period-analysis"></script>
+</head>
+<body>
+  <main class="page">
+    <header class="masthead">
+      <div>
+        <h1>機台獲利分析</h1>
+      </div>
+      <div class="snapshot-meta" id="snapshot-meta" hidden>
+        <span class="badge" id="sample-badge" hidden>示範資料</span>
+        <span id="snapshot-date"></span>
+      </div>
+    </header>
+
+    <p class="error" id="load-error" role="alert" hidden></p>
+    <p class="muted" id="empty-report" role="status" hidden>目前沒有已匯入的營運資料。</p>
+    <noscript><p class="error">請啟用 JavaScript 以查看報告。</p></noscript>
+
+    <div id="report" hidden>
+      <section class="filters" aria-label="報告篩選">
+        <div class="filter">
+          <span class="filter-label" id="frequency-label">報告頻率</span>
+          <div class="segments" role="group" aria-labelledby="frequency-label">
+            <button type="button" data-frequency="week" aria-pressed="true">週報</button>
+            <button type="button" data-frequency="month" aria-pressed="false">月報</button>
+          </div>
+        </div>
+        <div class="filter period-filter">
+          <label class="filter-label" for="period">報告期間</label>
+          <select id="period"></select>
+        </div>
+        <p class="comparison" id="comparison" aria-live="polite"></p>
+      </section>
+
+      <p class="muted period-status" id="period-status" role="status" hidden></p>
+      <div id="period-content" hidden>
+      <section class="overview" aria-labelledby="overview-title">
+        <div class="section-heading">
+          <h2 id="overview-title">整體總覽</h2>
+          <span class="muted" id="currency"></span>
+        </div>
+        <div id="metrics" class="metrics"></div>
+      </section>
+
+      <section class="overview" id="period-analysis" aria-labelledby="period-analysis-title" hidden>
+        <div class="section-heading analysis-heading">
+          <h2 id="period-analysis-title">收入分析（Total In）</h2>
+          <div class="segments" role="group" aria-label="分析指標">
+            <button type="button" data-analysis="totalIn" aria-pressed="true">收入</button>
+            <button type="button" data-analysis="totalOut" aria-pressed="false">支出</button>
+            <button type="button" data-analysis="grossNet" aria-pressed="false">淨利</button>
+          </div>
+        </div>
+        <div id="period-analysis-metrics" class="metrics analysis-metrics"></div>
+        <p id="period-analysis-note" class="muted analysis-note"></p>
+        <figure class="panel distribution" id="analysis-distribution" hidden>
+          <figcaption>
+            <h3 id="analysis-distribution-title">每台日收入分布</h3>
+            <p class="muted">箱體涵蓋中間 50% 的機台，直線標示中位數，圓點標示偏差值。</p>
+          </figcaption>
+          <div class="box-plot" id="analysis-plot"></div>
+          <dl class="distribution-summary" id="analysis-quartiles"></dl>
+        </figure>
+      </section>
+
+      <section class="panel" aria-labelledby="ranking-title">
+        <header class="panel-header ranking-header">
+          <div>
+            <h2 id="ranking-title">機型排名與上期比較</h2>
+            <p class="muted">點選欄名排序。數值下方顯示上期和增減。</p>
+          </div>
+          <div class="ranking-page-size">
+            <label for="ranking-page-size">每頁筆數</label>
+            <select id="ranking-page-size" aria-controls="ranking">
+              <option value="10">10</option>
+              <option value="25" selected>25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+          </div>
+        </header>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="ranking-title">
+          <table>
+            <thead>
+              <tr id="ranking-head">
+                <th scope="col" id="ranking-label">機型</th>
+              </tr>
+            </thead>
+            <tbody id="ranking"></tbody>
+          </table>
+        </div>
+        <nav class="ranking-pagination" id="ranking-pagination" aria-label="排名分頁" hidden>
+          <p class="muted" id="ranking-page-status" role="status"></p>
+          <div class="ranking-page-buttons">
+            <button type="button" id="ranking-previous" aria-controls="ranking">上一頁</button>
+            <button type="button" id="ranking-next" aria-controls="ranking">下一頁</button>
+          </div>
+        </nav>
+      </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
