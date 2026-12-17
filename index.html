@@ -3,13 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="machine-profit-agent-snapshot" content="data/agents.json">
   <meta name="theme-color" content="#111622">
   <title>機台獲利分析</title>
-  <link rel="stylesheet" href="./dashboard.css">
+  <link rel="stylesheet" href="./dashboard.css?v=ranking-owner">
   <script defer src="./data/snapshot.js"></script>
-  <script defer src="./snapshot-loader.js"></script>
-  <script defer src="./report-data.js?v=period-analysis"></script>
-  <script defer src="./dashboard-view.js?v=period-analysis"></script>
+  <script defer src="./snapshot-loader.js?v=agent-publication"></script>
+  <script defer src="./report-data.js?v=agent-filter"></script>
+  <script defer src="./dashboard-view.js?v=agent-publication"></script>
 </head>
 <body>
   <main class="page">
@@ -40,6 +41,12 @@
           <label class="filter-label" for="period">報告期間</label>
           <select id="period"></select>
         </div>
+        <div class="filter" id="agent-filter" hidden>
+          <label class="filter-label" for="agent">代理</label>
+          <select id="agent" aria-describedby="agent-basis">
+            <option value="">全部</option>
+          </select>
+        </div>
         <p class="comparison" id="comparison" aria-live="polite"></p>
       </section>
 
@@ -51,6 +58,7 @@
           <span class="muted" id="currency"></span>
         </div>
         <div id="metrics" class="metrics"></div>
+        <p id="agent-basis" class="muted analysis-note" hidden>依目前的代理歸屬計算兩期，機台數以各期有交班紀錄的 LSID 為準。</p>
       </section>
 
       <section class="overview" id="period-analysis" aria-labelledby="period-analysis-title" hidden>

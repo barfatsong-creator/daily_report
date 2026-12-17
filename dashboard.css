@@ -97,7 +97,9 @@ thead th[aria-sort] { color: var(--accent); }
 th:first-child { text-align: left; position: sticky; left: 0; z-index: 1; }
 tbody th, tbody td { background: var(--panel); }
 tbody tr:hover > * { background: #202d3d; }
+.ranking-identity { display: flex; align-items: baseline; }
 .rank { display: inline-block; min-width: 2.25rem; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.machine-owner { font-weight: 400; }
 .error { padding: 14px; margin-block: 14px; border: 1px solid #ad6b63; border-radius: 8px; color: var(--negative); }
 
 @media (max-width: 800px) {

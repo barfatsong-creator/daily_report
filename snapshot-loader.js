@@ -39,5 +39,21 @@
     return requests.get(period.file);
   }
 
-  window.MachineProfitSnapshots = { loadPeriod };
+  async function loadAgents() {
+    const published = document.querySelector('meta[name="machine-profit-agent-snapshot"]')?.content;
+    const isLoopback = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+    // The public site only loads an explicitly published snapshot.
+    const path = published || (isLoopback ? "data/local-agents.json" : null);
+    if (!path) return [];
+    try {
+      const response = await fetch(path, { cache: "no-store" });
+      if (!response.ok) return [];
+      const agents = await response.json();
+      return Array.isArray(agents) ? agents : [];
+    } catch {
+      return [];
+    }
+  }
+
+  window.MachineProfitSnapshots = { loadPeriod, loadAgents };
 })();

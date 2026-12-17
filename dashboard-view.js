@@ -10,6 +10,9 @@
     snapshotDate: document.getElementById("snapshot-date"),
     frequencies: document.querySelectorAll("[data-frequency]"),
     period: document.getElementById("period"),
+    agentFilter: document.getElementById("agent-filter"),
+    agent: document.getElementById("agent"),
+    agentBasis: document.getElementById("agent-basis"),
     periodStatus: document.getElementById("period-status"),
     periodContent: document.getElementById("period-content"),
     comparison: document.getElementById("comparison"),
@@ -46,8 +49,8 @@
     grossNet: { label: "淨利", code: "Gross Net", positiveLabel: "獲利機台" }
   };
   const locale = "zh-TW";
-  const { fromSnapshot, compareMetric, summarizePeriodMetric, isFullMonth } = window.MachineProfitReport;
-  const { loadPeriod } = window.MachineProfitSnapshots;
+  const { fromSnapshot, compareMetric, summarizePeriodMetric, isFullMonth, filterPeriodByAgent } = window.MachineProfitReport;
+  const { loadPeriod, loadAgents } = window.MachineProfitSnapshots;
   const snapshot = window.MACHINE_PROFIT_SNAPSHOT;
   const report = fromSnapshot(snapshot, locale);
   const isMachineRanking = report.rankingLevel === "machine";
@@ -66,6 +69,8 @@
   let activeComparison;
   let periodRequest = 0;
   let formats;
+  const agentScope = new Map();
+  const machineOwners = new Map();
 
   function element(tag, value, className) {
     const node = document.createElement(tag);
@@ -339,7 +344,14 @@
       const row = element("tr");
       const heading = element("th");
       heading.scope = "row";
-      heading.append(element("span", String(start + index + 1), "rank"), ` ${name}`);
+      const identity = element("span", undefined, "ranking-identity");
+      const label = element("span", name);
+      if (machineOwners.size) {
+        const owner = machineOwners.get(values.id) ?? "未標記代理";
+        label.append(element("span", owner, "detail machine-owner"));
+      }
+      identity.append(element("span", String(start + index + 1), "rank"), label);
+      heading.append(identity);
       row.append(heading);
 
       for (const metric of rankingMetrics) {
@@ -371,6 +383,10 @@
     // A late response must not replace a more recent period selection.
     if (request !== periodRequest) return;
 
+    const lsids = agentScope.get(elements.agent.value);
+    current = filterPeriodByAgent(current, lsids);
+    previous = filterPeriodByAgent(previous, lsids);
+    elements.agentBasis.hidden = !lsids;
     const partialMonth = frequency === "month" && !isFullMonth(current);
     const missingLabel = partialMonth ? "本期未滿整月" : undefined;
     activeComparison = { current, previous, missingLabel };
@@ -397,6 +413,30 @@
       return option;
     }));
     renderPeriod();
+  }
+
+  async function initializeAgentFilter() {
+    const agents = await loadAgents();
+    const preferredCodes = [
+      "ECSFUNY", "LLFUNY", "LFBARRACUDA", "LFYORAM", "LFYDSM", "LLBRIAN", "LLALEXLY", "LLJOZZZ"
+    ];
+    const position = new Map(preferredCodes.map((code, index) => [code, index]));
+    agents.sort((left, right) =>
+      (position.get(left.code) ?? preferredCodes.length) - (position.get(right.code) ?? preferredCodes.length)
+    );
+    for (const { code, name, includesDescendants, lsids, directLsids = [] } of agents) {
+      const option = element("option", name);
+      if (includesDescendants) option.title = "含下層代理";
+      option.value = code;
+      agentScope.set(code, new Set(lsids));
+      for (const id of directLsids) machineOwners.set(id, name);
+      elements.agent.append(option);
+    }
+    if (!agentScope.size) return;
+    elements.agent.value = "";
+    elements.agent.addEventListener("change", renderPeriod);
+    elements.agentFilter.hidden = false;
+    if (activeComparison) renderRankingPage();
   }
 
   function initialize() {
@@ -470,6 +510,7 @@
       renderRankingPage();
     });
     elements.period.addEventListener("change", renderPeriod);
+    if (isMachineRanking) initializeAgentFilter();
     selectFrequency(available);
     elements.report.hidden = false;
   }

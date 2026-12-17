@@ -10,6 +10,7 @@
 !/data/
 /data/*
 !/data/snapshot.js
+!/data/agents.json
 !/data/weeks/
 !/data/months/
 /data/weeks/*

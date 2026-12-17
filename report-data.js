@@ -55,6 +55,17 @@
     };
   }
 
+  function filterPeriodByAgent(period, lsids) {
+    if (!period || !lsids) return period;
+    const rows = period.rows.filter(row => lsids.has(row.id));
+    const totals = { machineCount: rows.length };
+    for (const key of ["totalIn", "totalOut", "grossNet"]) {
+      // The snapshot stores one row per LSID and monetary amounts to the cent.
+      totals[key] = rows.reduce((sum, row) => sum + Math.round(row[key] * 100), 0) / 100;
+    }
+    return { ...period, rows, totals };
+  }
+
   function compareMetric(value, previous) {
     if (previous === undefined) return null;
     const delta = value - previous;
@@ -146,5 +157,5 @@
     };
   }
 
-  window.MachineProfitReport = { fromSnapshot, compareMetric, summarizePeriodMetric, isFullMonth };
+  window.MachineProfitReport = { fromSnapshot, compareMetric, summarizePeriodMetric, isFullMonth, filterPeriodByAgent };
 })();
