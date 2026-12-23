@@ -6,11 +6,12 @@
   <meta name="machine-profit-agent-snapshot" content="data/agents.json?v=7141-7142">
   <meta name="theme-color" content="#111622">
   <title>機台獲利分析</title>
-  <link rel="stylesheet" href="./dashboard.css?v=ranking-owner">
+  <link rel="stylesheet" href="./dashboard.css?v=trend-tooltip">
   <script defer src="./data/snapshot.js?v=20261219"></script>
-  <script defer src="./snapshot-loader.js?v=agent-publication"></script>
-  <script defer src="./report-data.js?v=agent-filter"></script>
-  <script defer src="./dashboard-view.js?v=agent-publication"></script>
+  <script defer src="./snapshot-loader.js?v=local-agent-file"></script>
+  <script defer src="./report-data.js?v=trend-include-zero"></script>
+  <script defer src="./trend-view.js?v=trend-tooltip"></script>
+  <script defer src="./dashboard-view.js?v=trend-include-zero"></script>
 </head>
 <body>
   <main class="page">
@@ -73,12 +74,21 @@
         <div id="period-analysis-metrics" class="metrics analysis-metrics"></div>
         <p id="period-analysis-note" class="muted analysis-note"></p>
         <figure class="panel distribution" id="analysis-distribution" hidden>
-          <figcaption>
-            <h3 id="analysis-distribution-title">每台日收入分布</h3>
-            <p class="muted">箱體涵蓋中間 50% 的機台，直線標示中位數，圓點標示偏差值。</p>
+          <figcaption class="section-heading analysis-heading">
+            <div>
+              <h3 id="analysis-distribution-title">每台日收入分布</h3>
+              <p class="muted" id="analysis-chart-description">箱體涵蓋中間 50% 的機台，直線標示中位數，圓點標示偏差值。</p>
+            </div>
+            <div class="segments chart-switch" role="group" aria-label="圖表模式">
+              <button type="button" data-chart="distribution" aria-pressed="true">分布圖</button>
+              <button type="button" data-chart="trend" aria-pressed="false">趨勢圖</button>
+            </div>
           </figcaption>
-          <div class="box-plot" id="analysis-plot"></div>
-          <dl class="distribution-summary" id="analysis-quartiles"></dl>
+          <div id="analysis-distribution-content">
+            <div class="box-plot" id="analysis-plot"></div>
+            <dl class="distribution-summary" id="analysis-quartiles"></dl>
+          </div>
+          <div id="analysis-trend-content" hidden></div>
         </figure>
       </section>
 

@@ -25,6 +25,10 @@
     analysisNote: document.getElementById("period-analysis-note"),
     distribution: document.getElementById("analysis-distribution"),
     distributionTitle: document.getElementById("analysis-distribution-title"),
+    chartDescription: document.getElementById("analysis-chart-description"),
+    chartButtons: document.querySelectorAll("[data-chart]"),
+    distributionContent: document.getElementById("analysis-distribution-content"),
+    trendContent: document.getElementById("analysis-trend-content"),
     distributionPlot: document.getElementById("analysis-plot"),
     distributionQuartiles: document.getElementById("analysis-quartiles"),
     rankingTitle: document.getElementById("ranking-title"),
@@ -49,8 +53,9 @@
     grossNet: { label: "淨利", code: "Gross Net", positiveLabel: "獲利機台" }
   };
   const locale = "zh-TW";
-  const { fromSnapshot, compareMetric, summarizePeriodMetric, isFullMonth, filterPeriodByAgent } = window.MachineProfitReport;
+  const { fromSnapshot, compareMetric, summarizePeriodMetric, isFullMonth, filterPeriodByAgent, summarizeTrend } = window.MachineProfitReport;
   const { loadPeriod, loadAgents } = window.MachineProfitSnapshots;
+  const { renderTrend } = window.MachineProfitTrend;
   const snapshot = window.MACHINE_PROFIT_SNAPSHOT;
   const report = fromSnapshot(snapshot, locale);
   const isMachineRanking = report.rankingLevel === "machine";
@@ -62,12 +67,14 @@
   });
   let frequency = "week";
   let analysisKey = "totalIn";
+  let chartMode = "distribution";
   let sortKey = "grossNet";
   let sortDirection = -1;
   let rankedRows = [];
   let rankingPage = 0;
   let activeComparison;
   let periodRequest = 0;
+  let chartRequest = 0;
   let formats;
   const agentScope = new Map();
   const machineOwners = new Map();
@@ -130,7 +137,6 @@
     const isGrossNet = analysisKey === "grossNet";
     const intervalLabel = frequency === "week" ? "週" : (missingLabel ? "期" : "月");
     elements.analysisTitle.textContent = `${label}分析（${code}）`;
-    elements.distributionTitle.textContent = `每台日${label}分布`;
     for (const button of elements.analysisButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.analysis === analysisKey));
     }
@@ -186,12 +192,58 @@
     if (stats) {
       elements.analysisNote.textContent += " 台數以已匯入的交班明細為準。";
     }
-    renderDistribution(stats?.distribution);
+    renderAnalysisChart(stats?.distribution, label);
+  }
+
+  async function renderAnalysisChart(distribution, label) {
+    const request = ++chartRequest;
+    const comparison = activeComparison;
+    const trend = chartMode === "trend";
+    elements.distribution.hidden = false;
+    for (const button of elements.chartButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.chart === chartMode));
+    }
+    elements.distributionContent.hidden = trend;
+    elements.trendContent.hidden = !trend;
+    const chartStatus = text => element("p", text, "muted");
+    if (!trend) {
+      elements.distributionTitle.textContent = `每台日${label}分布`;
+      elements.chartDescription.textContent = "箱體涵蓋中間 50% 的機台，直線標示中位數，圓點標示偏差值。";
+      elements.distributionContent.hidden = !distribution;
+      if (distribution) renderDistribution(distribution);
+      return;
+    }
+
+    const mode = frequency;
+    const metric = analysisKey;
+    const interval = mode === "week" ? "週" : "月";
+    elements.distributionTitle.textContent = `各機台${label}加總分布趨勢`;
+    elements.chartDescription.textContent = `每根 K 棒代表一${interval}的逐台加總分布，納入有交班紀錄的機台（含金額為 0）。實體為非偏差值範圍，影線標示極端偏差值。每台平均較上期增加為綠、減少為紅。`;
+    elements.trendContent.replaceChildren(chartStatus("正在載入趨勢資料…"));
+    const history = report.periods[mode].slice(Number(elements.period.value)).reverse();
+    const lsids = agentScope.get(elements.agent.value);
+    try {
+      const periods = await Promise.all(history.map(loadPeriod));
+      if (request !== chartRequest || comparison !== activeComparison) return;
+      const series = summarizeTrend(periods, mode, report.rankingLevel, metric, lsids);
+      renderTrend(elements.trendContent, series, {
+        element,
+        format: formats.money.format,
+        formatSigned: formats.signedMoney.format,
+        formatRate: percentage.format,
+        periodLabel: period => periodLabel(period, mode),
+        shortLabel: period => mode === "week"
+          ? period.start.slice(5).replace("-", "/")
+          : `${Number(period.start.slice(5, 7))} 月`
+      });
+    } catch {
+      if (request === chartRequest && comparison === activeComparison) {
+        elements.trendContent.replaceChildren(chartStatus("無法載入趨勢資料，請重新載入頁面再試。"));
+      }
+    }
   }
 
   function renderDistribution(distribution) {
-    elements.distribution.hidden = !distribution;
-    if (!distribution) return;
 
     const { firstQuartile, median, thirdQuartile, lowerWhisker, upperWhisker, minimum, maximum, outliers } = distribution;
     const lowerBound = Math.min(minimum, 0);
@@ -493,6 +545,13 @@
       button.addEventListener("click", () => {
         if (button.dataset.analysis === analysisKey) return;
         analysisKey = button.dataset.analysis;
+        if (activeComparison) renderAnalysis(activeComparison);
+      });
+    }
+    for (const button of elements.chartButtons) {
+      button.addEventListener("click", () => {
+        if (button.dataset.chart === chartMode) return;
+        chartMode = button.dataset.chart;
         if (activeComparison) renderAnalysis(activeComparison);
       });
     }

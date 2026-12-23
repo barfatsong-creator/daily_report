@@ -74,6 +74,24 @@
     return { delta, rate };
   }
 
+  function summarizeTrend(periods, frequency, rankingLevel, metric, lsids) {
+    return periods.reduce((series, period) => {
+      const scoped = filterPeriodByAgent(period, lsids);
+      const stats = summarizePeriodMetric(scoped, rankingLevel, metric, { perDay: false, includeAllMachines: true });
+      const average = stats?.average;
+      const previous = series.at(-1);
+      // Require adjacent comparable periods, just like the summary cards.
+      const isAdjacent = previous &&
+        Date.parse(`${period.start}T00:00:00Z`) - Date.parse(`${previous.end}T00:00:00Z`) === 86_400_000;
+      const comparable = isAdjacent && (frequency !== "month" || (isFullMonth(period) && isFullMonth(previous)));
+      const comparison = comparable && Number.isFinite(average) && Number.isFinite(previous.average)
+        ? compareMetric(average, previous.average)
+        : null;
+      series.push({ start: period.start, end: period.end, average, comparison, distribution: stats?.distribution });
+      return series;
+    }, []);
+  }
+
   function quartile(sorted, fraction) {
     const position = (sorted.length - 1) * fraction;
     const index = Math.floor(position);
@@ -81,7 +99,7 @@
     return sorted[index] + (next - sorted[index]) * (position - index);
   }
 
-  function summarizePeriodMetric(period, rankingLevel, metric) {
+  function summarizePeriodMetric(period, rankingLevel, metric, { perDay = true, includeAllMachines = false } = {}) {
     // Only imported shift records establish the population for the period.
     if (rankingLevel !== "machine" || !Array.isArray(period.rows)) return null;
     const start = Date.parse(`${period.start}T00:00:00Z`);
@@ -90,9 +108,11 @@
     const days = (end - start) / 86_400_000 + 1;
     if (!Number.isInteger(days) || days < 1) return null;
 
-    const includeLosses = metric === "grossNet";
+    // The trend uses each LSID's original period total. The distribution view uses daily averages.
+    const divisor = perDay ? days : 1;
+    const includeNonPositive = includeAllMachines || metric === "grossNet";
     const seen = new Set();
-    const daily = [];
+    const samples = [];
     let positive = 0;
     let negative = 0;
     let zero = 0;
@@ -106,8 +126,7 @@
       if (amount > 0) positive += 1;
       else if (amount < 0) negative += 1;
       else zero += 1;
-      // Gross net includes zero and losses.
-      if (includeLosses || amount > 0) daily.push(amount / days);
+      if (includeNonPositive || amount > 0) samples.push(amount / divisor);
     }
 
     const result = {
@@ -121,18 +140,18 @@
       highCount: 0,
       distribution: null
     };
-    if (!daily.length) return result;
+    if (!samples.length) return result;
 
-    daily.sort((left, right) => left - right);
-    const firstQuartile = quartile(daily, 0.25);
-    const thirdQuartile = quartile(daily, 0.75);
+    samples.sort((left, right) => left - right);
+    const firstQuartile = quartile(samples, 0.25);
+    const thirdQuartile = quartile(samples, 0.75);
     const spread = 1.5 * (thirdQuartile - firstQuartile);
     const lower = firstQuartile - spread;
     const upper = thirdQuartile + spread;
     const regular = [];
     const outliers = [];
     let highCount = 0;
-    for (const value of daily) {
+    for (const value of samples) {
       if (value < lower || value > upper) outliers.push(value);
       else regular.push(value);
       if (value > upper) highCount += 1;
@@ -140,22 +159,23 @@
     const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
     return {
       ...result,
-      average: average(daily),
+      average: average(samples),
       adjustedAverage: average(regular),
-      highOutlier: highCount ? daily.at(-1) : null,
+      highOutlier: highCount ? samples.at(-1) : null,
       highCount,
       distribution: {
         firstQuartile,
-        median: quartile(daily, 0.5),
+        median: quartile(samples, 0.5),
         thirdQuartile,
         lowerWhisker: regular[0],
         upperWhisker: regular.at(-1),
-        minimum: daily[0],
-        maximum: daily.at(-1),
+        minimum: samples[0],
+        maximum: samples.at(-1),
+        sampleCount: samples.length,
         outliers
       }
     };
   }
 
-  window.MachineProfitReport = { fromSnapshot, compareMetric, summarizePeriodMetric, isFullMonth, filterPeriodByAgent };
+  window.MachineProfitReport = { fromSnapshot, compareMetric, summarizePeriodMetric, isFullMonth, filterPeriodByAgent, summarizeTrend };
 })();
