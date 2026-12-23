@@ -1,15 +1,21 @@
 window.MACHINE_PROFIT_SNAPSHOT = {
   "demo": false,
   "rankingLevel": "machine",
-  "asOf": "2026-12-12",
-  "dailyDays": 73,
+  "asOf": "2026-12-19",
+  "dailyDays": 80,
   "periods": {
     "week": [
+      {
+        "start": "2026-12-13",
+        "end": "2026-12-19",
+        "key": "week:2026-12-13",
+        "file": "data/weeks/2026-12-13.js?v=5d3de33d3633"
+      },
       {
         "start": "2026-12-06",
         "end": "2026-12-12",
         "key": "week:2026-12-06",
-        "file": "data/weeks/2026-12-06.js?v=66cbf45652e0"
+        "file": "data/weeks/2026-12-06.js?v=96a16357bf03"
       },
       {
         "start": "2026-11-29",
