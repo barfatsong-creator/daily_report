@@ -3,6 +3,7 @@
 
   const payloads = Object.create(null);
   const requests = new Map();
+  const requestTimeout = 10000;
   window.MACHINE_PROFIT_PERIODS = payloads;
   window.MACHINE_PROFIT_WEEKS = payloads;
 
@@ -10,20 +11,28 @@
     return new Promise((resolve, reject) => {
       const script = document.createElement("script");
       script.src = path;
-      script.onload = () => {
+      const cleanup = () => {
+        clearTimeout(timeout);
+        script.onload = null;
+        script.onerror = null;
         script.remove();
-        resolve();
       };
-      script.onerror = () => {
-        script.remove();
+      const fail = () => {
+        cleanup();
         reject(new Error(`無法載入 ${path}。`));
       };
+      const timeout = setTimeout(fail, requestTimeout);
+      script.onload = () => {
+        cleanup();
+        resolve();
+      };
+      script.onerror = fail;
       document.head.append(script);
     });
   }
 
   function loadPeriod(period) {
-    // Inline snapshots remain usable, including the original demo and monthly reports.
+    // The newest weekly reports and legacy inline snapshots need no network request.
     if (!period?.file) return Promise.resolve(period);
     if (!requests.has(period.file)) {
       const request = loadScript(period.file).catch(() => {
@@ -59,7 +68,7 @@
         return Array.isArray(agents) ? agents : [];
       }
       if (!path) return [];
-      const response = await fetch(path, { cache: "no-store" });
+      const response = await fetch(path, { cache: "no-store", signal: AbortSignal.timeout(requestTimeout) });
       if (!response.ok) return [];
       const agents = await response.json();
       return Array.isArray(agents) ? agents : [];
